@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "npm run generate-osparc-cli && tsc -b && vite build",
-    "build:e2e": "if [ \"$E2E_PREBUILT\" = \"1\" ]; then echo 'e2e webServer: client+dist restored from CI e2e-prep (E2E_PREBUILT=1) — skipping generate/tsc/vite build'; else npm run build:e2e:full; fi",
+    "build:e2e": "if [ \"$E2E_PREBUILT\" = \"1\" ]; then echo 'e2e webServer: client+dist restored from CI e2e-prep (E2E_PREBUILT=1) \u2014 skipping generate/tsc/vite build'; else npm run build:e2e:full; fi",
     "build:e2e:full": "npm run generate-osparc-cli && npm run build:e2e:compile",
     "build:e2e:compile": "tsc -b && vite build",
     "lint": "eslint .",
@@ -63,7 +63,6 @@
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",
-
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-report": "^3.0.1",
     "istanbul-reports": "^3.2.0",
@@ -81,5 +80,10 @@
   "proxy": "http://localhost:5000",
   "engines": {
     "node": "^24.15.0 || >=26.0.0"
+  },
+  "overrides": {
+    "@openapitools/openapi-generator-cli": {
+      "glob": "14.0.6"
+    }
   }
 }
