@@ -158,7 +158,7 @@ jobs:
   e2e-prep:
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
     steps:
       - name: Checkout repo content
         uses: actions/checkout@v7
@@ -177,7 +177,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: node/node_modules
-          key: e2e-node-modules-${{ runner.arch }}-playwright-v1.64.0-noble-${{ hashFiles('node/package-lock.json') }}
+          key: e2e-node-modules-${{ runner.arch }}-playwright-v1.65.2-noble-${{ hashFiles('node/package-lock.json') }}
       - name: Install node dependencies
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: cd node && npm ci
@@ -189,7 +189,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: node/src/osparc-api-ts-client
-          key: e2e-ts-client-playwright-v1.64.0-noble-${{ hashFiles('node/openapi.json', 'node/openapitools.json', 'node/package-lock.json') }}
+          key: e2e-ts-client-playwright-v1.65.2-noble-${{ hashFiles('node/openapi.json', 'node/openapitools.json', 'node/package-lock.json') }}
       - name: Install Java runtime (only on TS client cache miss)
         if: steps.client-cache.outputs.cache-hit != 'true'
         # The Playwright image ships no JRE, but openapi-generator-cli requires
@@ -249,7 +249,7 @@ jobs:
         lane: [uq-moga, sumo, behavior]
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
     steps:
       - name: Checkout repo content
         uses: actions/checkout@v7
@@ -266,7 +266,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: node/node_modules
-          key: e2e-node-modules-${{ runner.arch }}-playwright-v1.64.0-noble-${{ hashFiles('node/package-lock.json') }}
+          key: e2e-node-modules-${{ runner.arch }}-playwright-v1.65.2-noble-${{ hashFiles('node/package-lock.json') }}
       - name: Install node dependencies (fallback if prep cache evicted)
         if: steps.nm-cache.outputs.cache-hit != 'true'
         run: cd node && npm ci
