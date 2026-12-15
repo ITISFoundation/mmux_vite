@@ -1,31 +1,50 @@
 name: CodSpeed benchmarks
 
+# CLOUD LEG DISABLED (2026-12-15): the benchmarks still run in CI, they are just
+# no longer uploaded. CodSpeedHQ/action owns three things at once — the OIDC
+# auth, the result upload, and the external `CodSpeed Performance Analysis`
+# check — and that check is unsatisfiable right now: ITISFoundation is over
+# CodSpeed's Hobby limit of 5 active contributors, so the org is LOCKED and the
+# check fails on every branch outside the tracked contributor set (#779 #780
+# #781 and #782 all red on that alone, while develop HEAD passes). A required-
+# green board is therefore unreachable for Dependabot and for any new
+# contributor until billing changes, which is a purchasing decision, not a code
+# one. Running the identical commands as plain steps keeps what the workflow was
+# actually for — the bench code executes in CI and its timings print in the job
+# log — and drops a check that can only be red.
+#
+# CONSEQUENCE while disabled: CodSpeed's perf history and before/after deltas do
+# NOT accumulate (no baselines are recorded), so the FunctionList counts
+# before/after pairs (flaskapi benchmarks/test_bench_function_counts.py, issue
+# #498) are unavailable. Numbers are still visible in each job's log.
+#
+# TO RESTORE: put both `Run benchmarks` steps back behind CodSpeedHQ/action@v5
+# (mode: simulation, working-directory + the same `run:` command) and reinstate
+# `id-token: write` below for the OIDC token. Also re-check the CodSpeed project's
+# base-branch setting: it must point at develop, not main, or develop runs never
+# serve as the comparison baseline (see the note this file carried before).
 on:
   # Run the workflow for pushes to the main branch (baseline for comparisons)
-  # and to develop (the branch integration PRs target): before/after benchmark
-  # pairs like the FunctionList counts fetch (#498, flaskapi
-  # benchmarks/test_bench_function_counts.py) only report a delta if the
-  # "before" numbers were recorded on the branch the "after" PR compares
-  # against. If the CodSpeed project's base-branch setting still points at
-  # main, point it at develop so develop runs serve as the comparison baseline.
+  # and to develop (the branch integration PRs target).
   push:
     branches:
       - main
       - develop
 
-  # Run the workflow for pull requests, so every PR gets a performance report
+  # Run the workflow for pull requests, so every PR still executes its benches.
   pull_request:
     types:
       - opened
       - synchronize
       - reopened
 
-  # Allows CodSpeed to trigger backtest runs to generate initial data
+  # Manual runs (the CodSpeed backtest trigger went with the cloud leg).
   workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write # OpenID Connect authentication with CodSpeed
+  # `id-token: write` was here for the CodSpeed OIDC auth — dropped with the
+  # upload, so this workflow no longer mints a cloud credential.
 
 jobs:
   flaskapi-benchmarks:
@@ -40,15 +59,16 @@ jobs:
         uses: astral-sh/setup-uv@v10.4.0
       - name: Install Flask API dependencies
         run: make install-flaskapi-deps
-      # pytest-codspeed is installed as an overlay (uv run --with) instead of
-      # being added to pyproject.toml: it is a benchmark-only dependency and
-      # should not end up in the application lock file.
+      # pytest-codspeed stays an overlay (uv run --with) rather than a
+      # pyproject.toml entry: it is benchmark-only and must not enter the
+      # application lock file.
       - name: Run benchmarks
-        uses: CodSpeedHQ/action@v5
-        with:
-          mode: simulation
-          working-directory: flaskapi
-          run: uv run --with 'pytest-codspeed>=5,<6' pytest benchmarks/ --codspeed --no-cov
+        # Was CodSpeedHQ/action@v5 with the same command. The pytest-codspeed
+        # runner needs no CodSpeed environment to execute: with no CODSPEED_ENV
+        # it still runs every bench (verified: 18 benchmarked / 18 passed) and
+        # exits 0 — uploading was the action's job, not the runner's.
+        working-directory: flaskapi
+        run: uv run --with 'pytest-codspeed>=5,<6' pytest benchmarks/ --codspeed --no-cov
 
   node-benchmarks:
     name: Frontend benchmarks
@@ -65,8 +85,9 @@ jobs:
       - name: Install node dependencies
         run: cd node && npm ci
       - name: Run benchmarks
-        uses: CodSpeedHQ/action@v5
-        with:
-          mode: simulation
-          working-directory: node
-          run: npm run bench
+        # Was CodSpeedHQ/action@v5 with the same command. `npm run bench` is
+        # `npx vitest bench --run`, and node/vitest.config.ts documents that its
+        # codspeedPlugin() is a no-op unless the CodSpeed runner drives the
+        # process — so this already degrades to a normal bench run.
+        working-directory: node
+        run: npm run bench
