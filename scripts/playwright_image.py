@@ -50,7 +50,15 @@ GUARD_FILES = (
     "Makefile",
     "tests/e2e/scripts/gen-baselines.sh",
 )
-HARD_TAG = re.compile(r"playwright:v[0-9]")
+# Any literal Playwright version in a file that must derive it. Two shapes matter,
+# because the tag appears two ways: `playwright:v1.66.0-noble` in a container
+# image ref and `playwright-v1.66.0-noble` inside an e2e cache key. Matching only
+# the colon form let a re-hardcoded cache key pass `--check` (Copilot, #785) —
+# and a stale key is worse than a stale image: it silently restores node_modules
+# warmed under a DIFFERENT image, which is the exact drift the key exists to
+# prevent, with CI green. Requiring a full X.Y.Z keeps prose ("the Playwright
+# image ships no JRE") out of it; real pins are lowercase, prose is not.
+HARD_TAG = re.compile(r"playwright[:-]?v?[0-9]+\.[0-9]+\.[0-9]+")
 
 
 def read_lock() -> dict:
@@ -110,8 +118,9 @@ def check() -> None:
         text = (REPO / relative).read_text(encoding="utf-8")
         if HARD_TAG.search(text):
             sys.exit(
-                "%s restates a Playwright image tag. §V12 derives it from "
-                "node/package-lock.json via scripts/playwright_image.py." % relative
+                "%s restates a Playwright version. §V12 derives the image and the "
+                "cache-key component from node/package-lock.json via "
+                "scripts/playwright_image.py." % relative
             )
 
 
