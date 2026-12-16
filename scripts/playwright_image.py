@@ -53,8 +53,19 @@ GUARD_FILES = (
 HARD_TAG = re.compile(r"playwright:v[0-9]")
 
 
+def read_lock() -> dict:
+    """Read the lockfile, or say plainly why §V12 cannot be evaluated."""
+    path = REPO / "node" / "package-lock.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except OSError as error:
+        sys.exit("cannot read %s (%s); §V12 derives the e2e image from it" % (path, error))
+    except ValueError as error:
+        sys.exit("%s is not valid JSON (%s); §V12 derives the e2e image from it" % (path, error))
+
+
 def resolved_versions() -> dict:
-    lock = json.loads((REPO / "node" / "package-lock.json").read_text(encoding="utf-8"))
+    lock = read_lock()
     packages = lock.get("packages", {})
     versions = {}
     for name in LOCK_PACKAGES:

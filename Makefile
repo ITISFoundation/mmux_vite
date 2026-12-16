@@ -305,11 +305,13 @@ test-e2e-update: clean-e2e-snapshots ## regenerate read-only e2e pixel baselines
 # §V12: the image is DERIVED from node/package-lock.json, never restated here.
 # Browsers ship inside the Playwright image, so its tag has to equal the
 # playwright-core the lock resolved; scripts/playwright_image.py reads it. The
-# `IMAGE=` line runs on the host (that image ships no python3), and a resolver
-# failure aborts the recipe before docker is ever called.
+# resolve runs on the host (that image ships no python3) and is chained with
+# `&&`, NOT `;`: with `;` the recipe still reaches `docker run` after a failed
+# resolve, passing an EMPTY image, so docker's "invalid reference format" hides
+# the resolver's actual reason and its exit code is lost (reproduced, then fixed).
 .PHONY: test-e2e-update-docker
 test-e2e-update-docker: ## regenerate e2e baselines INSIDE the pinned Playwright image (font-stable, see V12)
-	IMAGE="$$(python3 scripts/playwright_image.py)"; \
+	IMAGE="$$(python3 scripts/playwright_image.py)" && \
 	docker run --rm --user root --network host \
 		-v "$(PWD)":/work -w /work -e HOME=/root \
 		"$$IMAGE" \
@@ -317,7 +319,7 @@ test-e2e-update-docker: ## regenerate e2e baselines INSIDE the pinned Playwright
 
 .PHONY: test-e2e-docker
 test-e2e-docker: ## verify e2e pixel diff vs committed baselines INSIDE the pinned Playwright image (mirrors CI, see V12,§C)
-	IMAGE="$$(python3 scripts/playwright_image.py)"; \
+	IMAGE="$$(python3 scripts/playwright_image.py)" && \
 	docker run --rm --user root --network host \
 		-v "$(PWD)":/work -w /work -e HOME=/root -e E2E_MAKE_TARGET=test-e2e \
 		"$$IMAGE" \

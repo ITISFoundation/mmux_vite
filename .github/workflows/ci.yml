@@ -161,6 +161,7 @@ jobs:
       - name: Export the image reference for the e2e jobs
         id: pin
         run: |
+          set -euo pipefail
           image=$(python3 scripts/playwright_image.py)
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "tag=${image##*:}" >> "$GITHUB_OUTPUT"
