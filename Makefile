@@ -302,19 +302,25 @@ clean-e2e-snapshots: ## delete all committed e2e pixel baselines (run before reg
 test-e2e-update: clean-e2e-snapshots ## regenerate read-only e2e pixel baselines (SuMo/UQ/MOGA; run only in the pinned Playwright docker image, see V12)
 	cd ${NODE_DIR} && npm run test:e2e:update
 
+# §V12: the image is DERIVED from node/package-lock.json, never restated here.
+# Browsers ship inside the Playwright image, so its tag has to equal the
+# playwright-core the lock resolved; scripts/playwright_image.py reads it. The
+# `IMAGE=` line runs on the host (that image ships no python3), and a resolver
+# failure aborts the recipe before docker is ever called.
 .PHONY: test-e2e-update-docker
-PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright:v1.66.0-noble
-test-e2e-update-docker: ## regenerate e2e baselines INSIDE the pinned Playwright image (font-stable, see V12); keep tag == @playwright/test
+test-e2e-update-docker: ## regenerate e2e baselines INSIDE the pinned Playwright image (font-stable, see V12)
+	IMAGE="$$(python3 scripts/playwright_image.py)"; \
 	docker run --rm --user root --network host \
 		-v "$(PWD)":/work -w /work -e HOME=/root \
-		$(PLAYWRIGHT_IMAGE) \
+		"$$IMAGE" \
 		bash /work/tests/e2e/scripts/gen-baselines.sh
 
 .PHONY: test-e2e-docker
 test-e2e-docker: ## verify e2e pixel diff vs committed baselines INSIDE the pinned Playwright image (mirrors CI, see V12,§C)
+	IMAGE="$$(python3 scripts/playwright_image.py)"; \
 	docker run --rm --user root --network host \
 		-v "$(PWD)":/work -w /work -e HOME=/root -e E2E_MAKE_TARGET=test-e2e \
-		$(PLAYWRIGHT_IMAGE) \
+		"$$IMAGE" \
 		bash /work/tests/e2e/scripts/gen-baselines.sh
 
 # BENCHMARKING (CodSpeed)
