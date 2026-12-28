@@ -184,7 +184,7 @@ describe("Surface2DPlot display-scale toggle (B53kq, V12)", () => {
     const fetchMock = stubFetch(jsonResponse(grid(z)));
     render(<Surface2DPlot />);
     await waitFor(() => expect(screen.getByTestId("plotly")).toBeInTheDocument());
-    // linear default: shared compact geometry (V51ij), no log tick overrides
+    // linear default: shared compact geometry (V52ij), no log tick overrides
     expect((surface() as { colorbar?: unknown }).colorbar).toEqual({ len: 0.8, xpad: 2 });
 
     const toggle = within(document.querySelector('[mmux-testid="sumo-2d-display-scale"]') as HTMLElement);

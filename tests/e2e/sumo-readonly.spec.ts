@@ -178,9 +178,9 @@ test("SuMo read-only response-surface flow renders validation view", async ({ pa
   await expect(page).toHaveScreenshot("sumo-readonly-validation-log.png");
   await validationScale.getByRole("button", { name: "linear" }).click();
 
-  // Raw-data download inside the validation modal (T55st sweep, fork issue #79; root V36ez):
+  // Raw-data download inside the validation modal (T56st sweep, fork issue #79; root V36ez):
   // {observed, predicted} is the CV response behind BOTH the violins and the MAE/RMSE metrics —
-  // the chip's seat is the uniform bottom-right corner (V51ij).
+  // the chip's seat is the uniform bottom-right corner (V52ij).
   const cvDownload = (await downloadAndParseJson(
     page,
     "download-validation-data-btn",
