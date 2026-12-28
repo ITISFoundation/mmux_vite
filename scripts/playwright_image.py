@@ -23,9 +23,11 @@ called on the host (Makefile) and in CI's `playwright-pin` job, never in a lane.
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -109,10 +111,27 @@ def check() -> None:
     try:
         with urllib.request.urlopen(request, timeout=30):
             pass
-    except Exception as error:  # a tag MCR has not published is the failure mode here
+    except urllib.error.HTTPError as error:
+        # The registry ANSWERED. HTTPError subclasses URLError, so this branch
+        # must come first or an unpublished tag would be reported as "cannot
+        # reach mcr.microsoft.com", which sends the reader to the wrong fix.
+        if error.code == 404:
+            sys.exit(
+                "%s:%s is not published yet (registry answered 404). MCR lags the "
+                "npm release: hold the Playwright bump until the image exists, or "
+                "every e2e lane dies on a missing chromium." % (IMAGE_REPO, tag)
+            )
         sys.exit(
-            "%s:%s is not pullable from the registry (%s). The Playwright image "
-            "must exist before any e2e job can run in it." % (IMAGE_REPO, tag, error)
+            "%s:%s could not be confirmed (registry answered HTTP %d, not 200/404)."
+            % (IMAGE_REPO, tag, error.code)
+        )
+    except (urllib.error.URLError, TimeoutError, http.client.HTTPException) as error:
+        # Nothing to report on the tag itself: the probe never completed. Kept
+        # distinct from 404 on purpose, and still fatal — an unverified image
+        # must not reach the lanes just because the probe had a bad minute.
+        sys.exit(
+            "cannot reach mcr.microsoft.com to verify %s (%s); §V12 fails closed "
+            "rather than hand the e2e jobs an unverified image." % (tag, error)
         )
     for relative in GUARD_FILES:
         text = (REPO / relative).read_text(encoding="utf-8")
