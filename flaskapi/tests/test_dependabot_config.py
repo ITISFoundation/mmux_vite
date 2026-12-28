@@ -54,3 +54,22 @@ def test_v35rx_dependabot_updates_are_grouped_and_scheduled():
             r"(?m)^    groups:\n      \S+-dependencies:\n        patterns:\n          - \"\*\"",
             block,
         )
+
+
+def test_t57js_playwright_patch_bumps_are_ignored():
+    """A Playwright PATCH bump moves the derived image (§V12, T56pl), and every
+    image move costs a full in-image e2e baseline regen (T45nw/T52pw) for
+    renderer-level pixel drift only — #787 (1.66.0→1.66.1) moved 3 baselines by
+    ~10-40 bytes. Owner decision (T57js): the npm group never ATTEMPTS a
+    semver-patch update of the three names scripts/playwright_image.py keeps in
+    lock-step — including transitive playwright-core, whose version IS the
+    image tag. Minor/major still flow; `ignore` does not apply to security
+    updates, so a vulnerable Playwright patch still arrives as a security PR.
+    """
+    npm = next(block for block in _update_blocks() if "package-ecosystem: npm" in block)
+    for name in ("@playwright/test", "playwright", "playwright-core"):
+        assert re.search(
+            rf'(?m)^      - dependency-name: "{re.escape(name)}"\n'
+            r"        update-types: \[\"version-update:semver-patch\"\]\n",
+            npm,
+        ), f"npm ecosystem must ignore semver-patch bumps of {name} (SPEC T57js)"
