@@ -20,7 +20,10 @@ pin cost is asserted here instead:
   failed resolve reaches `docker run` with an EMPTY image, #785 review);
 * each failure branch of the resolver says WHICH thing failed — an unpublished
   tag, a registry that answered oddly, and a registry we could not reach are
-  three different fixes and must not share one message.
+  three different fixes and must not share one message;
+* the guard's own MATCHING is exercised, not just asserted on repo state, in
+  both spellings — a guard silently regressed to the colon-only form, or
+  silently cleared by a test helper, is what the second review round caught.
 """
 
 import http.client
@@ -175,13 +178,23 @@ def test_unparsable_lockfile_is_reported_not_raised(monkeypatch, tmp_path):
     assert "not valid JSON" in str(caught.value)
 
 
-def test_guard_names_the_file_that_reappeared(monkeypatch, tmp_path):
-    """A restated literal in ANY guard file fails the check, and the message must
-    say which file so a reader can fix it without a search."""
+@pytest.mark.parametrize(
+    "spelling",
+    [
+        "PLAYWRIGHT := mcr.microsoft.com/playwright:v1.66.0-noble",
+        "PLAYWRIGHT_CACHE := playwright-v1.66.0-noble",
+    ],
+    ids=["image-colon", "cache-key-dash"],
+)
+def test_guard_catches_both_spellings_and_names_the_file(monkeypatch, tmp_path, spelling):
+    """A restated literal fails the check in EITHER spelling — the image form
+    (`playwright:v`) and the cache-key form (`playwright-v`), the one Copilot
+    caught re-hardcoded in the first review round. The repo-state test above
+    cannot pin this: with a colon-only guard it stays green on a clean repo,
+    and the hole only shows when someone re-adds a literal — by which time the
+    guard already let it through. So the guard's MATCHING is exercised here."""
     _write_lock(tmp_path, {n: "1.66.0" for n in resolver.LOCK_PACKAGES})
-    (tmp_path / "Makefile").write_text(
-        "# probe\nPLAYWRIGHT := mcr.microsoft.com/playwright:v1.66.0-noble\n"
-    )
+    (tmp_path / "Makefile").write_text(f"# probe\n{spelling}\n")
     monkeypatch.setattr(resolver, "REPO", tmp_path)
     monkeypatch.setattr(resolver, "GUARD_FILES", ("Makefile",))
     monkeypatch.setattr(resolver.urllib.request, "urlopen", lambda *a, **k: _Ok())
@@ -198,10 +211,13 @@ class _Ok:
         return False
 
 
-def _check_with(monkeypatch, response):
-    """Run `--check` against a stubbed registry and a clean tree, so only the
-    registry branch under test decides the outcome."""
-    monkeypatch.setattr(resolver, "GUARD_FILES", ())
+def _check_with(monkeypatch, response, guard=()):
+    """Run `--check` against a stubbed registry. `guard` defaults to () because
+    the registry-branch tests target the probe, not the drift guard — but it is
+    now a PARAMETER on purpose: an earlier version cleared the guard
+    unconditionally here and thereby silently disarmed the ordering test below
+    (Copilot's second review round)."""
+    monkeypatch.setattr(resolver, "GUARD_FILES", guard)
     monkeypatch.setattr(resolver.urllib.request, "urlopen", response)
     resolver.check()
 
@@ -256,11 +272,26 @@ def test_a_probe_that_never_completed_says_cannot_reach(monkeypatch, error):
     assert "cannot reach mcr.microsoft.com" in message and "fails closed" in message
 
 
-def test_a_green_probe_still_runs_the_drift_guard(monkeypatch, tmp_path):
-    """Ordering check: a registry that answers 200 must not short-circuit the
-    rest of `--check`, and a clean tree must not raise."""
+@pytest.mark.parametrize(
+    "stated", [False, True], ids=["clean-tree-passes", "restated-literal-trips"]
+)
+def test_a_green_probe_reaches_the_drift_guard(monkeypatch, tmp_path, stated):
+    """Ordering, pinned NON-VACUOUSLY: after a 200 the guard decides the
+    outcome — a clean tree must not raise and a restated literal must. Both
+    halves are needed: the earlier version handed the guard list to a helper
+    that cleared it, so the loop ran over zero files and the test passed on a
+    file the guard exists to reject (Copilot's second review round)."""
     _write_lock(tmp_path, {name: "1.66.0" for name in resolver.LOCK_PACKAGES})
-    (tmp_path / "Makefile").write_text("test-e2e-docker:\n\techo clean\n")
+    body = (
+        "PLAYWRIGHT := mcr.microsoft.com/playwright:v1.66.0-noble\n"
+        if stated
+        else "test-e2e-docker:\n\techo clean\n"
+    )
+    (tmp_path / "Makefile").write_text(body)
     monkeypatch.setattr(resolver, "REPO", tmp_path)
-    monkeypatch.setattr(resolver, "GUARD_FILES", ("Makefile",))
-    _check_with(monkeypatch, lambda *a, **k: _Ok())  # no SystemExit
+    if stated:
+        with pytest.raises(SystemExit) as caught:
+            _check_with(monkeypatch, lambda *a, **k: _Ok(), guard=("Makefile",))
+        assert "Makefile restates a Playwright version" in str(caught.value)
+    else:
+        _check_with(monkeypatch, lambda *a, **k: _Ok(), guard=("Makefile",))  # no SystemExit
