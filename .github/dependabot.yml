@@ -24,6 +24,21 @@ updates:
       # breaks on 7.x; revisit once it declares support.
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # Playwright PATCH bumps (T57js): every patch moves the derived e2e
+      # image tag (§V12), and each image move costs a full in-image baseline
+      # regen (make test-e2e-update-docker) for renderer-level drift only —
+      # 1.66.0→1.66.1 moved 3 pixels by ~10-40 bytes. ⊥ patches attempted;
+      # minor/major still arrive, where the T52pw lock-step ritual is worth
+      # its price. playwright-core is transitive but its version IS the image
+      # tag (scripts/playwright_image.py), so all three names are ignored.
+      # Security updates are NOT affected by ignore — a vulnerable Playwright
+      # patch still arrives as a security PR.
+      - dependency-name: "@playwright/test"
+        update-types: ["version-update:semver-patch"]
+      - dependency-name: "playwright"
+        update-types: ["version-update:semver-patch"]
+      - dependency-name: "playwright-core"
+        update-types: ["version-update:semver-patch"]
     groups:
       javascript-dependencies:
         patterns:
