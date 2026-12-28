@@ -37,6 +37,25 @@ updates:
       day: monday
       time: "03:00"
       timezone: Europe/Zurich
+    # itis-sumo==0.1.1 (latest on PyPI) caps these four in its own metadata:
+    # pandas>=2.2,<3.0 ∧ numpy>=2.0,<3.0 ∧ scikit-learn>=1.6,<2.0 ∧ scipy>=1.15,<2.0.
+    # Their next MAJOR therefore cannot resolve while the pin holds — ∧ a single
+    # unresolvable candidate is not contained by Dependabot's uv job: job_1827942331
+    # (2026-12-28) tried pandas 3.1.2, logged "Adding dependencies as handled" for
+    # ALL 22 deps in /flaskapi, ∧ ended "Found no dependencies to update" — zero PRs
+    # for twelve Mondays (B33uv). Capping the majors keeps minors ∧ patches flowing
+    # (all six currently-outstanding updates are minors/patches ∧ resolve together).
+    # Ignore conditions do NOT apply to security updates, so patched pandas 2.x
+    # still arrives. Revisit when itis-sumo loosens these ranges.
+    ignore:
+      - dependency-name: "pandas"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "numpy"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "scikit-learn"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "scipy"
+        update-types: ["version-update:semver-major"]
     groups:
       python-dependencies:
         patterns:
