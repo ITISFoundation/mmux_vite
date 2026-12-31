@@ -55,7 +55,7 @@
     "@vitest/browser-playwright": "^5.0.1",
     "@vitest/coverage-v8": "^5.0.1",
     "@vitest/ui": "^5.0.1",
-    "archunit": "^2.6.0",
+    "archunit": "^2.7.2",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "eslint-import-resolver-typescript": "^4.4.6",
